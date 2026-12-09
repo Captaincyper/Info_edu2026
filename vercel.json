@@ -2,5 +2,16 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "buildCommand": "npm run build",
-  "outputDirectory": "dist"
+  "outputDirectory": "dist",
+  "headers": [
+    {
+      "source": "/assets/info-summary-2026-2.pdf",
+      "headers": [
+        {
+          "key": "Content-Disposition",
+          "value": "attachment; filename=\"info-summary-2026-2.pdf\"; filename*=UTF-8''26-2%ED%95%99%EA%B8%B0%20%EC%A0%95%EB%B3%B4%20%EC%B4%9D%EC%A0%95%EB%A6%AC.pdf"
+        }
+      ]
+    }
+  ]
 }
