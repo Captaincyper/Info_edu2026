@@ -194,8 +194,7 @@ progress::-moz-progress-bar { background: var(--accent); }
 .explanation { background: #f6f7fb; border-radius: 8px; margin-top: 13px; padding: 12px 14px; line-height: 1.6; }
 .explanation p { margin-top: 3px; color: #424964; }
 .quiz-actions { display: flex; flex-wrap: wrap; gap: 10px; }
-.quiz-message:empty { display: none; }
-.quiz-message { color: #a02736; font-weight: 750; }
+.question-check { margin-top: 12px; }
 .quiz-result { padding: 19px 22px; border-radius: 12px; background: var(--tint); color: var(--accent-dark); }
 .quiz-result h2 { font-size: 1.52rem; margin-bottom: 5px; }
 .interim { min-height: 50vh; padding-block: 55px; }

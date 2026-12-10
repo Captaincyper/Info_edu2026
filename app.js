@@ -248,7 +248,7 @@ function pageHeading(unit, mode) {
     element("p", "eyebrow", mode === "quiz" ? unit.id + "단원 · " + unit.title : unit.id + "단원"),
     element("h1", "", mode === "quiz" ? "연습문제" : unit.title),
     element("p", "page-description", mode === "quiz"
-      ? "모든 문항의 답을 고르고 채점하면, 정답과 해설을 볼 수 있어요."
+      ? "각 문항에서 보기를 고른 뒤 ‘정답 확인하기’를 누르면 정답과 해설을 볼 수 있어요."
       : unit.description)
   );
   return header;
@@ -348,7 +348,7 @@ function readQuestions(csv) {
   });
 }
 
-function questionField(question, index) {
+function questionField(question, index, onGrade) {
   const card = element("fieldset", "question-card");
   const legend = element("legend", "visually-hidden", (index + 1) + ". " + question.text);
   const title = element("div", "question-legend");
@@ -368,91 +368,67 @@ function questionField(question, index) {
     options.append(label);
     return input;
   });
-  card.append(legend, title, options);
-  return { card, inputs };
+  const check = element("button", "button button-primary question-check", "정답 확인하기");
+  check.type = "button";
+  check.hidden = true;
+  options.addEventListener("change", () => { check.hidden = false; });
+  check.addEventListener("click", () => {
+    const picked = inputs.findIndex(input => input.checked);
+    if (picked < 0 || check.disabled) return;
+    check.disabled = true;
+    const correct = picked === question.answer;
+    inputs.forEach((input, choice) => {
+      input.disabled = true;
+      if (choice === question.answer) input.parentElement.classList.add("option-correct");
+      else if (choice === picked) input.parentElement.classList.add("option-incorrect");
+    });
+    const explanation = element("div", "explanation");
+    explanation.tabIndex = -1;
+    explanation.append(
+      element("strong", "", (correct ? "정답이에요! " : "오답이에요. ") + "정답 · " + question.choices[question.answer]),
+      element("p", "", question.explanation)
+    );
+    check.replaceWith(explanation);
+    explanation.focus({ preventScroll: true });
+    onGrade(correct);
+  });
+  card.append(legend, title, options, check);
+  return card;
 }
 
 function showQuiz(unit, questions) {
   const page = element("div", "wrap interior quiz-page");
-  const form = element("form", "quiz");
-  const result = element("section", "quiz-result");
-  result.tabIndex = -1;
-  result.hidden = true;
-
+  const quiz = element("div", "quiz");
   const status = element("p", "quiz-progress");
   status.setAttribute("role", "status");
   const progress = element("progress");
   progress.max = questions.length;
   progress.value = 0;
-  progress.setAttribute("aria-label", "답한 문항 수");
-
-  const fields = questions.map(questionField);
-  const feedback = element("p", "quiz-message");
-  feedback.setAttribute("role", "alert");
-  const actions = element("div", "quiz-actions");
-  const submit = element("button", "button button-primary", "채점하기");
-  submit.type = "submit";
-  actions.append(submit);
-  form.append(status, progress, result, ...fields.map(field => field.card), feedback, actions);
-  page.append(pageHeading(unit, "quiz"), form);
+  progress.setAttribute("aria-label", "채점한 문항 수");
+  let score = 0;
+  const updateStatus = () => {
+    status.textContent = questions.length + "문항 중 " + progress.value + "문항 채점 · " + score + "문항 정답";
+  };
+  function onGrade(correct) {
+    if (correct) score++;
+    progress.value++;
+    updateStatus();
+    if (progress.value === questions.length) {
+      const result = element("section", "quiz-result");
+      result.append(element("h2", "", score + " / " + questions.length + "문항 정답"));
+      const actions = element("div", "quiz-actions");
+      const retry = element("button", "button button-primary", "다시 풀기");
+      retry.type = "button";
+      retry.addEventListener("click", () => showQuiz(unit, questions));
+      actions.append(retry, link(routeFor(unit), "핵심 개념 다시 보기", "button button-secondary"));
+      quiz.append(result, actions);
+    }
+  }
+  updateStatus();
+  quiz.append(status, progress, ...questions.map((q, i) => questionField(q, i, onGrade)));
+  page.append(pageHeading(unit, "quiz"), quiz);
   setPage(page, unit.theme, "연습문제");
   focusPage();
-
-  function updateProgress() {
-    const answered = fields.filter(field => field.inputs.some(input => input.checked)).length;
-    status.textContent = questions.length + "문항 중 " + answered + "문항에 답했어요.";
-    progress.value = answered;
-  }
-
-  updateProgress();
-  form.addEventListener("change", () => {
-    feedback.textContent = "";
-    updateProgress();
-  });
-
-  form.addEventListener("submit", event => {
-    event.preventDefault();
-    if (submit.disabled) return;
-    const answers = fields.map(field => field.inputs.findIndex(input => input.checked));
-    const unanswered = answers.indexOf(-1);
-    if (unanswered !== -1) {
-      feedback.textContent = (unanswered + 1) + "번 문항부터 아직 답하지 않은 문제를 풀어 주세요.";
-      fields[unanswered].inputs[0].focus();
-      return;
-    }
-
-    let score = 0;
-    questions.forEach((question, index) => {
-      const picked = answers[index];
-      const { card, inputs } = fields[index];
-      const correct = picked === question.answer;
-      if (correct) score++;
-      inputs.forEach((input, choice) => {
-        input.disabled = true;
-        const label = input.parentElement;
-        if (choice === question.answer) label.classList.add("option-correct");
-        else if (choice === picked) label.classList.add("option-incorrect");
-      });
-      const explanation = element("div", "explanation");
-      explanation.append(
-        element("strong", "", (correct ? "정답이에요. " : "다시 살펴봐요. ") + "정답 · " + question.choices[question.answer]),
-        element("p", "", question.explanation)
-      );
-      card.append(explanation);
-    });
-
-    submit.disabled = true;
-    result.hidden = false;
-    result.append(
-      element("h2", "", score + " / " + questions.length + "문항 정답"),
-      element("p", "", "아래에서 문항별 정답과 해설을 확인할 수 있어요.")
-    );
-    const retry = element("button", "button button-primary", "다시 풀기");
-    retry.type = "button";
-    retry.addEventListener("click", () => showQuiz(unit, questions));
-    actions.replaceChildren(retry, link(routeFor(unit), "핵심 개념 다시 보기", "button button-secondary"));
-    result.focus();
-  });
 }
 
 async function navigate() {
